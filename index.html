@@ -1,11 +1,655 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <title>Drift Mini App</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Touge Drift — Initial D Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+--bg: #0b0d12;
+--card: #141822;
+--card-border: #232a3b;
+--accent: #ff3b5c;
+--accent-glow: rgba(255, 59, 92, 0.35);
+--cyan: #00e5ff;
+--gold: #ffc107;
+--green: #00e676;
+--text: #f1f5f9;
+--muted: #8b95a5;
+}
+​{ box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+body {
+background-color: var(--bg);
+color: var(--text);
+padding-bottom: 85px;
+background-image: radial-gradient(circle at 50% 0%, #1d1526 0%, var(--bg) 65%);
+min-height: 100vh;
+overflow-x: hidden;
+}
+​/* HEADER */
+.header {
+position: sticky; top: 0; z-index: 100;
+background: rgba(11, 13, 18, 0.88);
+backdrop-filter: blur(12px);
+border-bottom: 1px solid var(--card-border);
+padding: 12px 16px;
+display: flex; justify-content: space-between; align-items: center;
+}
+.brand { font-weight: 900; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+.brand span { color: var(--accent); }
+.balances { display: flex; gap: 8px; font-size: 13px; font-weight: 700; }
+.badge { background: var(--card); border: 1px solid var(--card-border); padding: 4px 10px; border-radius: 20px; display: flex; align-items: center; gap: 4px; }
+.badge.yen { color: var(--green); }
+.badge.stars { color: var(--gold); }
+​/* FUEL & STREAK BAR */
+.sub-bar {
+display: flex; justify-content: space-between; align-items: center;
+padding: 8px 16px; background: #10131c; border-bottom: 1px solid var(--card-border);
+font-size: 12px; color: var(--muted);
+}
+.fuel-box { display: flex; align-items: center; gap: 8px; }
+.progress-bg { width: 70px; height: 6px; background: #232a3b; border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #ff8a00); transition: 0.3s; }
+​/* CONTAINER & CARDS */
+.container { padding: 14px; max-width: 520px; margin: 0 auto; }
+.section-title { font-size: 18px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+.card {
+background: var(--card); border: 1px solid var(--card-border);
+border-radius: 16px; padding: 14px; margin-bottom: 12px;
+box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+}
+.card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+.car-title { font-size: 16px; font-weight: 800; }
+.rarity { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,0.08); font-weight: 600; }
+​/* STATS GRID */
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; text-align: center; }
+.stat-item { background: rgba(0,0,0,0.25); padding: 6px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.04); }
+.stat-val { font-size: 14px; font-weight: 800; color: #fff; }
+.stat-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+​/* BUTTONS */
+.btn {
+width: 100%; padding: 11px 14px; border: none; border-radius: 12px;
+font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.15s;
+display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: linear-gradient(135deg, var(--accent), #d81b60); color: #fff; box-shadow: 0 4px 14px var(--accent-glow); }
+.btn-secondary { background: #1e2433; color: #fff; border: 1px solid #2e374d; }
+.btn-green { background: linear-gradient(135deg, #00c853, #009624); color: #fff; }
+.btn-gold { background: linear-gradient(135deg, #ffb300, #ff6f00); color: #000; }
+.btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+​/* TABS */
+.tab-bar {
+position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+background: rgba(14, 17, 24, 0.95); backdrop-filter: blur(12px);
+border-top: 1px solid var(--card-border);
+display: grid; grid-template-columns: repeat(5, 1fr);
+padding: 6px 4px 12px;
+}
+.tab-btn {
+background: none; border: none; color: var(--muted);
+display: flex; flex-direction: column; align-items: center; gap: 3px;
+font-size: 10px; font-weight: 600; cursor: pointer;
+}
+.tab-btn.active { color: var(--accent); }
+.tab-icon { font-size: 20px; }
+​.screen { display: none; animation: fadeIn 0.2s ease; }
+.screen.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+​/* MODAL / TOAST */
+.modal-backdrop {
+position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 200;
+display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-backdrop.show { display: flex; }
+.modal {
+background: var(--card); border: 1px solid var(--card-border);
+border-radius: 18px; width: 100%; max-width: 420px; padding: 18px;
+max-height: 85vh; overflow-y: auto;
+}
+.toast {
+position: fixed; top: 65px; left: 50%; transform: translateX(-50%);
+background: #1f2636; border: 1px solid var(--accent); color: #fff;
+padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+z-index: 300; display: none; box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+text-align: center; max-width: 90%;
+}
+.sector-line { font-size: 13px; padding: 6px 10px; background: rgba(255,255,255,0.04); border-radius: 8px; margin-bottom: 6px; }
+.pill-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; }
+.pill { padding: 6px 12px; border-radius: 20px; background: var(--card); border: 1px solid var(--card-border); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
 </head>
-<body style="background: #1c1c1e; color: white; text-align: center; padding-top: 50px;">
-    <h1>Дрифт-Гараж</h1>
-    <p>Это мое мини-приложение!</p>
+<body>
+​<div class="header">
+<div class="brand">🏁 TOUGE <span>DRIFT</span></div>
+<div class="balances">
+<div class="badge yen" id="ui-money">50 000 ¥</div>
+<div class="badge stars" id="ui-stars">⭐ 0</div>
+</div>
+</div>
+​<div class="sub-bar">
+<div class="fuel-box">
+<span>⛽ <b id="ui-fuel">15/15</b> л</span>
+<div class="progress-bg"><div class="progress-fill" id="ui-fuel-bar" style="width:100%"></div></div>
+</div>
+<div>🔥 Серия: <b id="ui-streak" style="color:#fff">0</b></div>
+<div id="ui-title" style="color:var(--cyan);font-weight:700">Новичок</div>
+</div>
+​<div id="toast" class="toast"></div>
+​<div class="container">
+<!-- ЭКРАН 1: ГОНКИ И ТОФУ -->
+<div id="scr-races" class="screen active">
+<div class="section-title">
+<span>🏔 Горные перевалы</span>
+<span style="font-size:12px;color:var(--muted)" id="ui-nitro-badge">💨 Нитро: выкл</span>
+</div>
+​<div class="card" style="border-color: #2c3e50;">
+<div class="card-header">
+<div>
+<div class="car-title">📦 Утренняя доставка тофу</div>
+<div style="font-size:12px;color:var(--muted);margin-top:4px">Спокойный рейс со стаканом воды. Без соперников.</div>
+</div>
+<span class="rarity" style="color:var(--green)">+6 500 ¥</span>
+</div>
+<div style="font-size:12px;color:var(--muted);margin-bottom:10px">⛽ Расход: 1 л · 🛞 Износ шин: -4%</div>
+<button class="btn btn-green" onclick="doTofu()">📦 Выполнить доставку</button>
+</div>
+​<div id="tracks-list"></div>
+</div>
+​<!-- ЭКРАН 2: СЮЖЕТ -->
+<div id="scr-story" class="screen">
+<div class="section-title"><span>📖 Сюжетная кампания</span><span id="ui-story-prog" style="font-size:13px;color:var(--muted)">1/8</span></div>
+<div id="story-container"></div>
+</div>
+​<!-- ЭКРАН 3: ГАРАЖ -->
+<div id="scr-garage" class="screen">
+<div class="section-title">
+<span>🚗 Мой гараж</span>
+<span style="font-size:12px;color:var(--muted)" id="ui-slots">1/10 мест</span>
+</div>
+<div id="active-car-card"></div>
+<div class="section-title" style="font-size:15px;margin-top:16px">Все машины в гараже</div>
+<div id="garage-list"></div>
+</div>
+​<!-- ЭКРАН 4: АВТОСАЛОН И ТЮНИНГ -->
+<div id="scr-shop" class="screen">
+<div class="section-title">🛒 Автосалон и запчасти</div>
+<div class="pill-tabs">
+<div class="pill active" onclick="setShopTab('cars', this)">🚗 Машины</div>
+<div class="pill" onclick="setShopTab('engines', this)">⚙️ Двигатели</div>
+<div class="pill" onclick="setShopTab('nitros', this)">💨 Нитро</div>
+</div>
+<div id="shop-container"></div>
+</div>
+​<!-- ЭКРАН 5: АЗС И ПРОФИЛЬ -->
+<div id="scr-gas" class="screen">
+<div class="section-title">⛽ Заправка ENEOS</div>
+<div class="card">
+<div style="display:flex;justify-content:space-between;margin-bottom:8px">
+<span>В баке: <b id="gas-fuel-txt">15/15 л</b></span>
+<span>Цена: <b>1 200 ¥ / л</b></span>
+</div>
+<div class="progress-bg" style="width:100%;height:10px;margin-bottom:12px">
+<div class="progress-fill" id="gas-fuel-bar" style="width:100%"></div>
+</div>
+<div class="btn-row">
+<button class="btn btn-secondary" onclick="buyFuel(1)">⛽ +1 л (1 200 ¥)</button>
+<button class="btn btn-secondary" onclick="buyFuel(5)">⛽ +5 л (6 000 ¥)</button>
+</div>
+<button class="btn btn-primary" style="margin-top:8px" onclick="buyFuel(99)">⛽ Заправить до полного</button>
+</div>
+​<div class="section-title" style="margin-top:18px">👤 Профиль гонщика</div>
+<div class="card" id="profile-card"></div>
+<button class="btn btn-gold" onclick="claimDaily()">🎁 Забрать ежедневный бонус (+30 000 ¥)</button>
+</div>
+</div>
+​<!-- МОДАЛЬНОЕ ОКНО ДЛЯ ЗАЕЗДА / РЕЗУЛЬТАТОВ -->
+<div id="modal-bg" class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+<div class="modal" id="modal-body"></div>
+</div>
+​<!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ -->
+<div class="tab-bar">
+<button class="tab-btn active" onclick="switchTab('races', this)"><span class="tab-icon">🏁</span>Гонки</button>
+<button class="tab-btn" onclick="switchTab('story', this)"><span class="tab-icon">📖</span>Сюжет</button>
+<button class="tab-btn" onclick="switchTab('garage', this)"><span class="tab-icon">🚗</span>Гараж</button>
+<button class="tab-btn" onclick="switchTab('shop', this)"><span class="tab-icon">🛒</span>Салон</button>
+<button class="tab-btn" onclick="switchTab('gas', this)"><span class="tab-icon">⛽</span>АЗС / Я</button>
+</div>
+​<script>
+// Инициализация Telegram / FaceGram WebApp
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+​// ДАННЫЕ ИЗ PYTHON-БОТА
+const RARITIES = {
+1: { name: "Обычная", emoji: "⚪" },
+2: { name: "Редкая", emoji: "🔵" },
+3: { name: "Эпическая", emoji: "🟣" },
+4: { name: "Легендарная", emoji: "🟠" },
+5: { name: "Мифическая", emoji: "🔴" }
+};
+​const CARS_DB = [
+{ id: 1, name: "Toyota Sprinter Trueno AE86", rarity: 2, price: 400000, hp: 130, handling: 70, drift: 80, weight: 940, inShop: false, descr: "Легенда горных перевалов: лёгкая, заднеприводная, прощает ошибки." },
+{ id: 2, name: "Mazda RX-7 FC3S", rarity: 3, price: 1500000, hp: 270, handling: 82, drift: 84, weight: 1230, inShop: true, descr: "Роторный мотор и идеальный баланс." },
+{ id: 3, name: "Nissan Silvia S15 Spec-R", rarity: 3, price: 1800000, hp: 250, handling: 84, drift: 92, weight: 1200, inShop: true, descr: "Король дрифта: послушная и хлёсткая в заносе." },
+{ id: 4, name: "Mitsubishi Lancer Evo III", rarity: 3, price: 2000000, hp: 270, handling: 86, drift: 80, weight: 1260, inShop: true, descr: "Полный привод и цепкий асфальт." },
+{ id: 6, name: "Toyota Supra A80 RZ", rarity: 3, price: 2800000, hp: 330, handling: 80, drift: 82, weight: 1510, inShop: true, descr: "Двойной турбо 2JZ и громадный запас мощности." },
+{ id: 7, name: "Mazda RX-7 FD3S Project D", rarity: 4, price: 9000000, hp: 400, handling: 92, drift: 94, weight: 1200, inShop: true, descr: "Лучшая версия FD: лёгкий кузов и безупречные реакции." },
+{ id: 9, name: "Nissan Skyline GT-R R34 V-Spec", rarity: 4, price: 15000000, hp: 480, handling: 92, drift: 86, weight: 1560, inShop: true, descr: "Godzilla: полный привод ATTESA и 2.6 литра ярости." },
+{ id: 11, name: "Toyota AE86 Legend", rarity: 5, price: 55000000, hp: 500, handling: 99, drift: 100, weight: 900, inShop: true, descr: "Та самая хачироку, доведённая до идеала." },
+{ id: 12, name: "Nissan GT-R R35 Nismo", rarity: 5, price: 80000000, hp: 700, handling: 98, drift: 90, weight: 1700, inShop: true, descr: "Современный монстр с компьютерной точностью." }
+];
+​const ENGINES_DB = [
+{ id: 1, name: "SR20DET Blacktop", rarity: 3, hp: 40, price: 600000, descr: "Лёгкий турбомотор для дрифта." },
+{ id: 2, name: "13B-REW Twin-Turbo", rarity: 3, hp: 70, price: 1000000, descr: "Роторный мотор с двумя турбинами." },
+{ id: 3, name: "RB26DETT Bi-Turbo", rarity: 4, hp: 90, price: 2200000, descr: "Легендарный шестицилиндровый мотор." },
+{ id: 4, name: "2JZ-GTE Built", rarity: 4, hp: 110, price: 2800000, descr: "Кованая начинка и огромный запас." },
+{ id: 5, name: "2JZ Single Turbo 1000", rarity: 5, hp: 170, price: 6000000, descr: "Огромная турбина. Мощность после 4000 об/мин." }
+];
+​const NITROS_DB = [
+{ id: 1, name: "Баллон «Искра»", rarity: 1, hp: 10, price: 15000, descr: "Толчок на финишной прямой." },
+{ id: 2, name: "Закись «Синяя»", rarity: 2, hp: 24, price: 60000, descr: "Стабильная прибавка на весь заезд." },
+{ id: 3, name: "Нитро «Фиолет»", rarity: 3, hp: 45, price: 180000, descr: "Заметная прибавка. Любимица дрифтеров." },
+{ id: 4, name: "Нитро «Феникс»", rarity: 4, hp: 80, price: 500000, descr: "Огненный выброс." },
+{ id: 5, name: "Нитро «Багровая вспышка»", rarity: 5, hp: 130, price: 1200000, descr: "Рывок на грани возможного." }
+];
+​const TRACKS_DB = [
+{ id: 1, name: "Спуск Акины", place: "Гора Акина", descr: "Знаменитый перевал с «ловушкой» перед вторым хэйрпином.", rMin: 10000, rMax: 50000, power: 235 },
+{ id: 2, name: "Ночной Усуй", place: "Перевал Усуй", descr: "Узкие повороты и закрытая видимость.", rMin: 35000, rMax: 140000, power: 270 },
+{ id: 3, name: "Мёги: Ночные Дети", place: "Гора Мёги", descr: "Длинные скоростные подъёмы и ловушки на спуске.", rMin: 120000, rMax: 420000, power: 300 },
+{ id: 4, name: "Ирохазака", place: "Перевал Ирохазака", descr: "Сорок восемь шпилек. Ошибся в одной — гонка насмарку.", rMin: 350000, rMax: 1200000, power: 335 },
+{ id: 5, name: "Акаги: Красные Солнца", place: "Гора Акаги", descr: "Широкие виражи и безумные скорости.", rMin: 900000, rMax: 3000000, power: 375 },
+{ id: 6, name: "Хаконэ: Король перевалов", place: "Хаконэ", descr: "Финальная сцена. Побеждают только лучшие.", rMin: 7000000, rMax: 22000000, power: 490 }
+];
+​const STORY_DB = [
+{ ord: 1, title: "Утро на Акине", rival: "Икэтани", car: "Nissan Silvia S13", power: 210, reward: 80000, intro: "Икэтани из Akina SpeedStars предлагает проверить твою старую хачироку на спуске.", win: "AE86 растворилась в тумане. Слух о тебе ползёт по горе!" },
+{ ord: 2, title: "Слухи о «Хачироку»", rival: "Синго Накамура", car: "Honda Civic EG6", power: 240, reward: 150000, intro: "Синго уверен, что мощный передний привод бьёт задний на любом спуске.", win: "Civic уступил в самой технической части." },
+{ ord: 3, title: "Ночные Дети Мёги", rival: "Накадзато", car: "Nissan Skyline GT-R R32", power: 270, reward: 300000, intro: "Накадзато уверен: «Полный привод непобедим на любом асфальте».", win: "Ты переиграл GT-R в повороте!" },
+{ ord: 4, title: "Красные Солнца", rival: "Кейске Такахаси", car: "Mazda RX-7 FD3S", power: 310, reward: 700000, intro: "Кейске из Red Suns даёт тебе всего один шанс.", win: "Кейске не смог догнать тебя до самого финиша." },
+{ ord: 5, title: "Белый Комета", rival: "Рёске Такахаси", car: "Mazda RX-7 FC3S", power: 340, reward: 1500000, intro: "Рёске планирует каждый поворот заранее и ничего не оставляет на случай.", win: "Даже Рёске признал: расчёт проиграл чутью." },
+{ ord: 6, title: "Император Evolution", rival: "Капитан Эмперор", car: "Mitsubishi Lancer Evo IV", power: 385, reward: 4000000, intro: "Команда Emperor приезжает на самых мощных Evolution.", win: "Команда Emperor впервые за год потеряла дар речи." },
+{ ord: 7, title: "Король Хаконэ", rival: "Хаконэ Рэйдзи", car: "Nissan GT-R R35", power: 440, reward: 10000000, intro: "Рэйдзи выезжает ровно в полночь и всегда выигрывает.", win: "Впервые за много лет Рэйдзи никого не увидел в зеркале." },
+{ ord: 8, title: "Финал: тень Хачироку", rival: "Тёмный гонщик", car: "Toyota AE86 Black Edition", power: 500, reward: 30000000, intro: "На гребне Хаконэ тебя ждёт чёрная AE86, точь-в-точь как твоя.", win: "Ты стал легендой горных перевалов!" }
+];
+​const WEATHERS = [
+{ key: "dry", name: "☀️ Сухой асфальт", mod: 0.0, wearMult: 1.2 },
+{ key: "fog", name: "🌫 Горный туман", mod: -0.03, wearMult: 0.9 },
+{ key: "rain", name: "🌧 Мокрый асфальт", mod: -0.06, wearMult: 0.9 }
+];
+​const STYLES = {
+safe: { name: "🛡 Осторожно", bonus: 0.10, prizeMult: 0.8, wearMult: 0.6 },
+norm: { name: "🏁 Обычно", bonus: 0.0, prizeMult: 1.0, wearMult: 1.0 },
+aggr: { name: "🔥 Агрессивно", bonus: -0.08, prizeMult: 1.5, wearMult: 1.6 }
+};
+​// СОСТОЯНИЕ ИГРОКА (Сохраняется в localStorage)
+let state = JSON.parse(localStorage.getItem("touge_drift_state")) || {
+name: tg?.initDataUnsafe?.user?.first_name || "Такуми",
+money: 50000,
+stars: 10,
+fuel: 15,
+fuelMax: 15,
+wins: 0,
+losses: 0,
+streak: 0,
+bestStreak: 0,
+storyCh: 0,
+garageSlots: 10,
+activeGid: 1,
+dailyClaimed: false,
+nitroSel: null,
+nitros: {}, // { id: qty }
+engines: [], // [{ pid, eid, installedOn }]
+garage: [
+{ gid: 1, carId: 1, eng: 0, tyr: 0, sus: 0, tireHp: 100, enginePid: null }
+]
+};
+​let currentShopTab = "cars";
+​function saveState() {
+localStorage.setItem("touge_drift_state", JSON.stringify(state));
+renderTopBar();
+}
+​function fmt(n) { return Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+​function toast(msg) {
+const t = document.getElementById("toast");
+t.innerText = msg;
+t.style.display = "block";
+clearTimeout(window._toastTimer);
+window._toastTimer = setTimeout(() => t.style.display = "none", 2600);
+}
+​// РАСЧЁТ ХАРАКТЕРИСТИК МАШИНЫ (1 в 1 как в drift_bot7.py)
+function getCarStats(g) {
+const base = CARS_DB.find(c => c.id === g.carId);
+const instEng = state.engines.find(e => e.pid === g.enginePid);
+const engObj = instEng ? ENGINES_DB.find(e => e.id === instEng.eid) : null;
+const extraHp = engObj ? engObj.hp : 0;
+​const hp = Math.floor(base.hp * (1 + g.eng * 0.04)) + extraHp;
+const handling = Math.floor(base.handling * (1 + g.tyr * 0.04));
+const drift = Math.floor(base.drift * (1 + g.sus * 0.04));
+const rawPerf = Math.floor(hp * 0.35 + handling + drift + Math.max(0, (1500 - base.weight) / 12));
+const tireMult = 0.65 + 0.35 * (Math.max(0, Math.min(100, g.tireHp)) / 100);
+const perf = Math.floor(rawPerf * tireMult);
+​return { base, hp, handling, drift, weight: base.weight, perf, rawPerf, engObj };
+}
+​function getActiveCar() {
+return state.garage.find(g => g.gid === state.activeGid) || state.garage[0];
+}
+​function getTitle(wins) {
+if (wins >= 150) return "Император гор";
+if (wins >= 80) return "Легенда перевалов";
+if (wins >= 40) return "Король склона";
+if (wins >= 15) return "Дрифтер";
+if (wins >= 5) return "Горный гонщик";
+return "Новичок";
+}
+​function calcWinChance(ps, os, styleKey, wMod = 0) {
+const p = 1 / (1 + Math.exp(-(ps - os) / (0.07 * os)));
+const chance = p + STYLES[styleKey].bonus + wMod;
+return Math.min(0.95, Math.max(0.05, chance));
+}
+​// ОТРИСОВКА ВЕРХНЕЙ ПАНЕЛИ
+function renderTopBar() {
+document.getElementById("ui-money").innerText = fmt(state.money) + " ¥";
+document.getElementById("ui-stars").innerText = "⭐ " + fmt(state.stars);
+document.getElementById("ui-fuel").innerText = ${state.fuel}/${state.fuelMax};
+const pct = (state.fuel / state.fuelMax) * 100;
+document.getElementById("ui-fuel-bar").style.width = pct + "%";
+document.getElementById("gas-fuel-txt").innerText = ${state.fuel}/${state.fuelMax} л;
+document.getElementById("gas-fuel-bar").style.width = pct + "%";
+document.getElementById("ui-streak").innerText = state.streak;
+document.getElementById("ui-title").innerText = getTitle(state.wins);
+​const nObj = state.nitroSel && state.nitros[state.nitroSel] > 0 ? NITROS_DB.find(n => n.id === state.nitroSel) : null;
+document.getElementById("ui-nitro-badge").innerText = nObj ? 💨 ${nObj.name} (×${state.nitros[nObj.id]}) : "💨 Нитро: выкл";
+}
+​// ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
+function switchTab(tab, el) {
+document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+document.getElementById("scr-" + tab).classList.add("active");
+if (el) el.classList.add("active");
+​if (tab === "races") renderTracks();
+if (tab === "story") renderStory();
+if (tab === "garage") renderGarage();
+if (tab === "shop") renderShop();
+if (tab === "gas") renderProfile();
+}
+​// 1. ГОНКИ И ТОФУ
+function renderTracks() {
+const box = document.getElementById("tracks-list");
+box.innerHTML = TRACKS_DB.map(t => <div class="card"> <div class="card-header"> <div> <div class="car-title">🏔 ${t.name}</div> <div style="font-size:11px;color:var(--cyan)">${t.place}</div> </div> <span class="rarity">⚔️ Сила ${t.power}</span> </div> <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${t.descr}</div> <div style="display:flex;justify-content:space-between;align-items:center"> <span style="font-size:13px;font-weight:700;color:var(--green)">💴 ${fmt(t.rMin)} - ${fmt(t.rMax)} ¥</span> <button class="btn btn-primary btn-sm" style="width:auto" onclick="openTrackModal(${t.id})">Выехать 🏁</button> </div> </div>).join("");
+}
+​function doTofu() {
+if (state.fuel < 1) return toast("⛽ Не хватает топлива! Заедь на АЗС.");
+const g = getActiveCar();
+state.fuel -= 1;
+g.tireHp = Math.max(0, g.tireHp - 4);
+state.money += 6500;
+saveState();
+toast(📦 Тофу доставлен! +6 500 ¥ (Шины: ${g.tireHp}%));
+}
+​function openTrackModal(tid) {
+const t = TRACKS_DB.find(x => x.id === tid);
+const g = getActiveCar();
+const st = getCarStats(g);
+const weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+const nObj = state.nitroSel && state.nitros[state.nitroSel] > 0 ? NITROS_DB.find(n => n.id === state.nitroSel) : null;
+const ps = st.perf + (nObj ? Math.floor(nObj.hp * 0.35) : 0);
+​let wMod = weather.mod;
+if (weather.key === "rain" && st.handling >= 88) wMod += 0.04;
+​const styleBtns = Object.entries(STYLES).map(([k, s]) => {
+const ch = Math.round(calcWinChance(ps, t.power, k, wMod) * 100);
+return <button class="btn btn-secondary" style="margin-bottom:8px;justify-content:space-between" onclick="runRace(${tid}, '${weather.key}', '${k}')"> <span>${s.name} (приз ×${s.prizeMult})</span> <span style="color:var(--cyan)">Шанс ${ch}%</span> </button>;
+}).join("");
+​document.getElementById("modal-body").innerHTML = <div class="car-title" style="margin-bottom:4px">🏔 ${t.name}</div> <div style="font-size:12px;color:var(--muted);margin-bottom:12px">${weather.name} · Расход: 2 л топлива</div> <div class="card" style="padding:10px;background:#0e121a"> <div style="font-size:13px">🚗 <b>${st.base.name}</b></div> <div style="font-size:12px;color:var(--muted);margin-top:4px">💪 Ваша сила: <b>${ps}</b> vs ⚔️ Соперник: <b>${t.power}</b></div> <div style="font-size:12px;color:${g.tireHp < 35 ? 'var(--accent)' : 'var(--muted)'};margin-top:2px">🛞 Резина: ${g.tireHp}% ${nObj ?· 💨 {nObj.name} (+{nObj.hp} л.с.): ''}</div> </div> <div style="font-size:13px;font-weight:700;margin:10px 0 8px">Выберите стиль заезда:</div> ${styleBtns} <button class="btn btn-sm" style="background:none;color:var(--muted);margin-top:4px" onclick="closeModal()">Отмена</button>;
+document.getElementById("modal-bg").classList.add("show");
+}
+​function runRace(tid, wKey, styleKey) {
+if (state.fuel < 2) { closeModal(); return toast("⛽ Не хватает топлива (нужно 2 л)!"); }
+const t = TRACKS_DB.find(x => x.id === tid);
+const g = getActiveCar();
+const st = getCarStats(g);
+const weather = WEATHERS.find(w => w.key === wKey);
+const style = STYLES[styleKey];
+​state.fuel -= 2;
+let nitroUsed = null;
+if (state.nitroSel && state.nitros[state.nitroSel] > 0) {
+nitroUsed = NITROS_DB.find(n => n.id === state.nitroSel);
+state.nitros[state.nitroSel]--;
+if (state.nitros[state.nitroSel] <= 0) state.nitroSel = null;
+}
+​const ps = st.perf + (nitroUsed ? Math.floor(nitroUsed.hp * 0.35) : 0);
+let wMod = weather.mod + (weather.key === "rain" && st.handling >= 88 ? 0.04 : 0);
+const win = Math.random() < calcWinChance(ps, t.power, styleKey, wMod);
+​const wear = Math.max(1, Math.floor(8 * style.wearMult * weather.wearMult));
+g.tireHp = Math.max(0, g.tireHp - wear);
+​const corners = ["первой шпильки", "серии S-поворотов", "быстрого правого", "«ловушки» перед финалом", "тоннеля"];
+const c1 = corners[0], c2 = corners[1], c3 = corners[3];
+const g3 = (Math.random() * 1.4 + 0.2).toFixed(1);
+​let resultHtml = "";
+if (win) {
+const streakBonus = 1 + Math.min(state.streak, 10) * 0.05;
+const basePrize = Math.floor(Math.random() * (t.rMax - t.rMin + 1)) + t.rMin;
+const prize = Math.floor(basePrize * style.prizeMult * streakBonus);
+state.money += prize;
+state.wins++;
+state.streak++;
+state.bestStreak = Math.max(state.bestStreak, state.streak);
+resultHtml = <div style="color:var(--green);font-size:18px;font-weight:900;margin:10px 0">🏆 ПОБЕДА! +${fmt(prize)} ¥</div> <div style="font-size:12px;color:var(--muted)">🔥 Серия побед: ${state.streak}</div>;
+} else {
+const consol = Math.floor(t.rMin * 0.1);
+state.money += consol;
+state.losses++;
+state.streak = 0;
+resultHtml = <div style="color:var(--accent);font-size:18px;font-weight:900;margin:10px 0">💥 ПОРАЖЕНИЕ (+${fmt(consol)} ¥)</div> <div style="font-size:12px;color:var(--muted)">Серия побед сброшена</div>;
+}
+​saveState();
+document.getElementById("modal-body").innerHTML = <div class="car-title">${t.name} · ${weather.name}</div> <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Стиль: ${style.name}</div> <div class="sector-line">Сектор 1: после ${c1} борьба бампер в бампер</div> <div class="sector-line">Сектор 2: в ${c2} визг резины на пределе</div> <div class="sector-line">Финиш: после ${c3} ${win ?ты впереди на ${g3} с:соперник опередил на ${g3} с}</div> ${resultHtml} <div style="font-size:12px;color:var(--muted);margin-top:8px"> ${nitroUsed ? 💨 Использовано: ${nitroUsed.name}
+: ''} 🛞 Шины: ${g.tireHp}% (-${wear}%) · ⛽ Топливо: ${state.fuel}/${state.fuelMax} л </div> <div class="btn-row" style="margin-top:14px"> <button class="btn btn-primary" onclick="openTrackModal(${tid})">🔁 Ещё раз</button> <button class="btn btn-secondary" onclick="closeModal()">Закрыть</button> </div>;
+}
+​// 2. СЮЖЕТ
+function renderStory() {
+document.getElementById("ui-story-prog").innerText = ${Math.min(state.storyCh, STORY_DB.length)}/${STORY_DB.length};
+const box = document.getElementById("story-container");
+const g = getActiveCar();
+const st = getCarStats(g);
+​box.innerHTML = STORY_DB.map((ch, idx) => {
+if (idx < state.storyCh) {
+return <div class="card" style="opacity:0.65;padding:10px 14px"><b style="color:var(--green)">✅ Глава ${ch.ord}:</b> ${ch.title}</div>;
+}
+if (idx > state.storyCh) {
+return <div class="card" style="opacity:0.4;padding:10px 14px">🔒 Глава ${ch.ord}: ???</div>;
+}
+const chance = Math.round(calcWinChance(st.perf, ch.power, "norm", 0) * 100);
+return <div class="card" style="border-color:var(--accent)"> <div class="card-header"> <div class="car-title">📌 Глава ${ch.ord}: ${ch.title}</div> <span class="rarity" style="color:var(--gold)">+${fmt(ch.reward)} ¥</span> </div> <p style="font-size:13px;line-height:1.4;margin-bottom:10px">${ch.intro}</p> <div style="background:rgba(0,0,0,0.3);padding:8px 10px;border-radius:10px;font-size:12px;margin-bottom:10px"> 🏎 Соперник: <b>${ch.rival}</b> (${ch.car})<br> ⚔️ Сила соперника: <b>${ch.power}</b> · 💪 Ваша сила: <b>${st.perf}</b><br> 🎯 Шанс победы (обычный стиль): <b style="color:var(--cyan)">${chance}%</b> </div> <button class="btn btn-primary" onclick="playStory(${idx})">🏁 Вызвать на дуэль (2 л топлива)</button> </div>;
+}).join("");
+}
+​function playStory(idx) {
+if (state.fuel < 2) return toast("⛽ Не хватает топлива (нужно 2 л)!");
+const ch = STORY_DB[idx];
+const g = getActiveCar();
+const st = getCarStats(g);
+state.fuel -= 2;
+g.tireHp = Math.max(0, g.tireHp - 8);
+​const win = Math.random() < calcWinChance(st.perf, ch.power, "norm", 0);
+if (win) {
+state.storyCh++;
+state.money += ch.reward;
+state.wins++;
+state.streak++;
+saveState();
+document.getElementById("modal-body").innerHTML = <div class="car-title" style="color:var(--green)">🏆 Глава ${ch.ord} пройдена!</div> <p style="font-size:13px;margin:10px 0;line-height:1.4">${ch.win}</p> <div style="font-weight:800;color:var(--gold);margin-bottom:12px">Награда: +${fmt(ch.reward)} ¥</div> <button class="btn btn-primary" onclick="closeModal();renderStory()">Продолжить</button>;
+} else {
+state.losses++;
+state.streak = 0;
+saveState();
+document.getElementById("modal-body").innerHTML = <div class="car-title" style="color:var(--accent)">💥 Соперник оказался быстрее</div> <p style="font-size:13px;margin:10px 0;color:var(--muted)">Подкачай тюнинг в гараже, поставь новый двигатель или смени стёртую резину!</p> <button class="btn btn-secondary" onclick="closeModal();renderStory()">Понятно</button>;
+}
+document.getElementById("modal-bg").classList.add("show");
+}
+​// 3. ГАРАЖ И ТЮНИНГ
+function renderGarage() {
+document.getElementById("ui-slots").innerText = ${state.garage.length}/${state.garageSlots} мест;
+const act = getActiveCar();
+const st = getCarStats(act);
+const r = RARITIES[st.base.rarity];
+const repairCost = act.tireHp < 100 ? Math.max(500, Math.floor(st.base.price * 0.02 * ((100 - act.tireHp) / 100))) : 0;
+​document.getElementById("active-car-card").innerHTML = <div class="card" style="border-color:var(--cyan)"> <div class="card-header"> <div> <div class="car-title">${r.emoji} ${st.base.name}</div> <div style="font-size:11px;color:var(--cyan)">✅ Основная машина · 💪 Сила: ${st.perf}</div> </div> <span class="rarity">${r.name}</span> </div> <div class="stats-grid"> <div class="stat-item"><div class="stat-val">${st.hp}</div><div class="stat-lbl">Л.С.</div></div> <div class="stat-item"><div class="stat-val">${st.handling}</div><div class="stat-lbl">УПРАВЛ.</div></div> <div class="stat-item"><div class="stat-val">${st.drift}</div><div class="stat-lbl">ДРИФТ</div></div> <div class="stat-item"><div class="stat-val">${st.weight}</div><div class="stat-lbl">ВЕС КГ</div></div> </div> <div style="font-size:12px;margin:8px 0"> ⚙️ Двигатель: <b>${st.engObj ?{st.engObj.name} (+{st.engObj.hp} л.с.): "Стоковый"}</b><br> 🛞 Ресурс резины: <b style="color:${act.tireHp < 40 ? 'var(--accent)' : 'var(--green)'}">${act.tireHp}%</b> </div> ${repairCost > 0 ?<button class="btn btn-secondary btn-sm" style="margin-bottom:8px" onclick="repairTires(${act.gid}, ${repairCost})">🛞 Заменить резину (100%) · ${fmt(repairCost)} ¥</button>` : ''}
+​<div style="font-size:12px;font-weight:700;margin:8px 0 6px;color:var(--muted)">🔧 ТЮНИНГ (макс. 5 ур.):</div>
+${renderTuneBtn(act, "eng", "🔩 Форсировка мотора", st.base.price)}
+${renderTuneBtn(act, "tyr", "🛞 Спортивные шины", st.base.price)}
+${renderTuneBtn(act, "sus", "🌀 Койловеры / подвеска", st.base.price)}
+</div>
+`;
+​document.getElementById("garage-list").innerHTML = state.garage.map(g => {
+const s = getCarStats(g);
+const isAct = g.gid === act.gid;
+return <div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center"> <div> <div style="font-weight:700;font-size:14px">${RARITIES[s.base.rarity].emoji} ${s.base.name}</div> <div style="font-size:11px;color:var(--muted)">💪 Сила ${s.perf} · 🛞 ${g.tireHp}%</div> </div> ${isAct ?<span style="font-size:12px;color:var(--cyan);font-weight:700">Выбрана</span>:<button class="btn btn-secondary btn-sm" style="width:auto" onclick="setActiveCar(${g.gid})">Выбрать</button>} </div> ;
+}).join("");
+}
+​function renderTuneBtn(g, key, label, basePrice) {
+const lvl = g[key];
+if (lvl >= 5) return <div style="font-size:12px;padding:4px 0;color:var(--green)">${label}: 5/5 (МАКС)</div>;
+const cost = Math.floor(Math.max(20000, basePrice * 0.04) * (lvl + 1));
+return <button class="btn btn-secondary btn-sm" style="margin-bottom:6px;justify-content:space-between" onclick="upgradePart(${g.gid}, '${key}', ${cost})"> <span>${label} (${lvl}/5)</span> <span style="color:var(--gold)">⬆️ ${fmt(cost)} ¥</span> </button>;
+}
+​function upgradePart(gid, key, cost) {
+if (state.money < cost) return toast("Не хватает денег ¥!");
+const g = state.garage.find(x => x.gid === gid);
+state.money -= cost;
+g[key]++;
+saveState();
+renderGarage();
+toast("Улучшено 🔧");
+}
+​function repairTires(gid, cost) {
+if (state.money < cost) return toast("Не хватает денег ¥!");
+const g = state.garage.find(x => x.gid === gid);
+state.money -= cost;
+g.tireHp = 100;
+saveState();
+renderGarage();
+toast("Поставлен свежий комплект резины 🛞");
+}
+​function setActiveCar(gid) {
+state.activeGid = gid;
+saveState();
+renderGarage();
+toast("Основная машина изменена ✅");
+}
+​// 4. АВТОСАЛОН, ДВИГАТЕЛИ И НИТРО
+function setShopTab(tab, el) {
+currentShopTab = tab;
+document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+el.classList.add("active");
+renderShop();
+}
+​function renderShop() {
+const box = document.getElementById("shop-container");
+if (currentShopTab === "cars") {
+box.innerHTML = CARS_DB.filter(c => c.inShop).map(c => {
+const r = RARITIES[c.rarity];
+return <div class="card"> <div class="card-header"> <div class="car-title">${r.emoji} ${c.name}</div> <span class="rarity">${r.name}</span> </div> <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${c.descr}</div> <div class="stats-grid"> <div class="stat-item"><div class="stat-val">${c.hp}</div><div class="stat-lbl">Л.С.</div></div> <div class="stat-item"><div class="stat-val">${c.handling}</div><div class="stat-lbl">УПРАВЛ.</div></div> <div class="stat-item"><div class="stat-val">${c.drift}</div><div class="stat-lbl">ДРИФТ</div></div> <div class="stat-item"><div class="stat-val">${c.weight}</div><div class="stat-lbl">КГ</div></div> </div> <button class="btn btn-primary" onclick="buyCar(${c.id})">💰 Купить · ${fmt(c.price)} ¥</button> </div>;
+}).join("");
+} else if (currentShopTab === "engines") {
+const act = getActiveCar();
+box.innerHTML = ENGINES_DB.map(e => {
+const r = RARITIES[e.rarity];
+const owned = state.engines.find(x => x.eid === e.id);
+const isInstalled = owned && act.enginePid === owned.pid;
+return <div class="card"> <div class="card-header"> <div class="car-title">⚙️ ${e.name}</div> <span class="rarity" style="color:var(--cyan)">+${e.hp} л.с.</span> </div> <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${r.emoji} ${r.name} · ${e.descr}</div> ${!owned ?<button class="btn btn-primary" onclick="buyEngine(${e.id})">Купить мотор · ${fmt(e.price)} ¥</button>: isInstalled ?<button class="btn btn-secondary" disabled>✅ Установлен на текущее авто</button>:<button class="btn btn-green" onclick="installEngine(${owned.pid})">🔧 Поставить на текущее авто</button>} </div>;
+}).join("");
+} else if (currentShopTab === "nitros") {
+box.innerHTML = <div class="card" style="border-color:var(--gold)"> <div class="car-title">🎲 Нитро-бокс</div> <div style="font-size:12px;color:var(--muted);margin:4px 0 10px">Случайный баллон нитро любой редкости!</div> <button class="btn btn-gold" onclick="buyNitroBox()">Открыть бокс · 150 000 ¥</button> </div> + NITROS_DB.map(n => {
+const qty = state.nitros[n.id] || 0;
+const isSel = state.nitroSel === n.id && qty > 0;
+return <div class="card"> <div class="card-header"> <div class="car-title">💨 ${n.name}</div> <span class="rarity">+${n.hp} л.с. · В наличии: ${qty}</span> </div> <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${n.descr}</div> <div class="btn-row"> <button class="btn btn-primary btn-sm" onclick="buyNitro(${n.id})">Купить ×1 · ${fmt(n.price)} ¥</button> <button class="btn ${isSel ? 'btn-green' : 'btn-secondary'} btn-sm" onclick="toggleNitro(${n.id})">${isSel ? '✅ Включено' : 'Выбрать на гонку'}</button> </div> </div>;
+}).join("");
+}
+}
+​function buyCar(cid) {
+const c = CARS_DB.find(x => x.id === cid);
+if (state.garage.length >= state.garageSlots) return toast("В гараже нет места!");
+if (state.money < c.price) return toast("Не хватает денег ¥!");
+state.money -= c.price;
+const newGid = Date.now();
+state.garage.push({ gid: newGid, carId: cid, eng: 0, tyr: 0, sus: 0, tireHp: 100, enginePid: null });
+state.activeGid = newGid;
+saveState();
+toast(✅ Куплено: ${c.name}!);
+}
+​function buyEngine(eid) {
+const e = ENGINES_DB.find(x => x.id === eid);
+if (state.money < e.price) return toast("Не хватает денег ¥!");
+state.money -= e.price;
+state.engines.push({ pid: Date.now(), eid: eid });
+saveState();
+renderShop();
+toast(⚙️ Двигатель ${e.name} куплен!);
+}
+​function installEngine(pid) {
+const act = getActiveCar();
+act.enginePid = pid;
+saveState();
+renderShop();
+toast("⚙️ Двигатель установлен!");
+}
+​function buyNitro(nid) {
+const n = NITROS_DB.find(x => x.id === nid);
+if (state.money < n.price) return toast("Не хватает денег ¥!");
+state.money -= n.price;
+state.nitros[nid] = (state.nitros[nid] || 0) + 1;
+if (!state.nitroSel) state.nitroSel = nid;
+saveState();
+renderShop();
+toast(💨 Куплено: ${n.name});
+}
+​function buyNitroBox() {
+if (state.money < 150000) return toast("Не хватает денег ¥!");
+state.money -= 150000;
+const rnd = NITROS_DB[Math.floor(Math.random() * NITROS_DB.length)];
+state.nitros[rnd.id] = (state.nitros[rnd.id] || 0) + 1;
+state.nitroSel = rnd.id;
+saveState();
+renderShop();
+toast(🎲 Выпало: ${rnd.name} (+${rnd.hp} л.с.)!);
+}
+​function toggleNitro(nid) {
+if ((state.nitros[nid] || 0) <= 0) return toast("Сначала купите заряд!");
+state.nitroSel = state.nitroSel === nid ? null : nid;
+saveState();
+renderShop();
+}
+​// 5. АЗС И ПРОФИЛЬ
+function buyFuel(liters) {
+const need = state.fuelMax - state.fuel;
+if (need <= 0) return toast("Бак уже полон!");
+const toBuy = Math.min(liters, need);
+const cost = toBuy * 1200;
+if (state.money < cost) return toast(Не хватает денег (нужно ${fmt(cost)} ¥));
+state.money -= cost;
+state.fuel += toBuy;
+saveState();
+toast(⛽ Заправлено +${toBuy} л за ${fmt(cost)} ¥);
+}
+​function renderProfile() {
+const total = state.wins + state.losses;
+const wr = total ? Math.round((state.wins / total) * 100) : 0;
+document.getElementById("profile-card").innerHTML = <div style="font-size:16px;font-weight:800;margin-bottom:6px">${state.name}</div> <div style="font-size:13px;line-height:1.6;color:var(--muted)"> 🎖 Звание: <b style="color:var(--cyan)">${getTitle(state.wins)}</b><br> 🏁 Заездов: <b style="color:#fff">${total}</b> (Побед: ${state.wins} · Винрейт: ${wr}%)<br> 🔥 Рекорд серии побед: <b style="color:#fff">${state.bestStreak}</b><br> 📖 Прогресс сюжета: <b style="color:#fff">${state.storyCh} / ${STORY_DB.length} глав</b> </div>;
+}
+​function claimDaily() {
+if (state.dailyClaimed) return toast("Бонус уже получен сегодня!");
+state.dailyClaimed = true;
+state.money += 30000;
+saveState();
+toast("🎁 Получен бонус дня: +30 000 ¥!");
+}
+​function closeModal() {
+document.getElementById("modal-bg").classList.remove("show");
+}
+​// СТАРТ ПРИЛОЖЕНИЯ
+renderTopBar();
+renderTracks();
+</script>
 </body>
-</html>
+</html> https://github.com/danaantonov009-creator/drift-miniapp/edit/main/index.html
